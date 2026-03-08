@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kids Bounce Game</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: radial-gradient(ellipse at 50% 10%, #1e0f5e 0%, #0a0520 100%);
+      overflow: hidden;
+      width: 100vw;
+      height: 100vh;
+      font-family: system-ui, sans-serif;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    #stage { position: fixed; inset: 0; overflow: hidden; }
+
+    /* ── Stars ── */
+    .star {
+      position: absolute;
+      border-radius: 50%;
+      background: white;
+      animation: twinkle var(--dur) var(--del) ease-in-out infinite alternate;
+    }
+
+    /* ── Shapes ── */
+    .shape {
+      position: absolute;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      color: white;
+      text-shadow: 2px 3px 8px rgba(0,0,0,0.45);
+      pointer-events: none;
+      will-change: left, top;
+      animation: bumpIn 0.4s cubic-bezier(0.34,1.56,0.64,1) both;
+    }
+
+    /* ── Instruction banner ── */
+    #banner {
+      position: fixed;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 12px 28px;
+      border-radius: 18px;
+      background: rgba(255,255,255,0.1);
+      backdrop-filter: blur(8px);
+      text-align: center;
+      pointer-events: none;
+      z-index: 10;
+      white-space: nowrap;
+    }
+    #banner-title {
+      color: white;
+      font-weight: 700;
+      font-size: 1.25rem;
+      animation: pulse 2s ease-in-out infinite;
+    }
+    #banner-song {
+      color: #c084fc;
+      font-size: 0.8rem;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      margin-top: 4px;
+    }
+
+    /* ── New-round overlay ── */
+    #overlay {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 40;
+      pointer-events: none;
+    }
+    #overlay.show { display: flex; }
+    #overlay-card {
+      padding: 56px 64px;
+      border-radius: 28px;
+      text-align: center;
+      background: radial-gradient(ellipse, #2d0a6e 0%, #0a0520 100%);
+      box-shadow: 0 0 80px #a855f7aa, 0 0 160px #7c3aed55;
+      animation: bumpIn 0.5s cubic-bezier(0.34,1.56,0.64,1) both;
+    }
+    #overlay-emoji {
+      font-size: 5rem;
+      display: block;
+      margin-bottom: 14px;
+      animation: twinkle 0.6s ease-in-out infinite alternate;
+    }
+    #overlay-heading {
+      font-size: 3rem;
+      font-weight: 900;
+      color: white;
+      letter-spacing: 0.12em;
+      text-shadow: 0 0 30px #c084fc;
+    }
+    #overlay-song {
+      font-size: 1.4rem;
+      font-weight: 700;
+      color: #fde047;
+      margin-top: 12px;
+    }
+
+    /* ── Note footer ── */
+    #note-footer {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      min-height: 48px;
+      padding: 10px 20px 12px;
+      background: rgba(0,0,0,0.45);
+      backdrop-filter: blur(10px);
+      border-top: 1px solid rgba(255,255,255,0.08);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      z-index: 20;
+      pointer-events: none;
+    }
+    .note-chip {
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: white;
+      animation: bumpIn 0.25s cubic-bezier(0.34,1.56,0.64,1) both;
+    }
+    /* Colour each chip by the note letter */
+    .nc-C  { background: #6C5CE7; }
+    .nc-D  { background: #0984E3; }
+    .nc-E  { background: #00B894; }
+    .nc-F  { background: #FDCB6E; color: #222; }
+    .nc-G  { background: #E17055; }
+    .nc-A  { background: #d63031; }
+    .nc-Bb { background: #e84393; }
+    .nc-hi { background: #a29bfe; }   /* C5 and above */
+
+    /* ── Animations ── */
+    @keyframes bumpIn {
+      from { transform: scale(0) rotate(-20deg); opacity: 0; }
+      to   { transform: scale(1) rotate(0deg);   opacity: 1; }
+    }
+    @keyframes bumpOut {
+      from { transform: scale(1);              opacity: 1; }
+      to   { transform: scale(0) rotate(20deg); opacity: 0; }
+    }
+    @keyframes twinkle {
+      from { opacity: 0.2; transform: scale(0.8); }
+      to   { opacity: 1;   transform: scale(1.2); }
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50%      { opacity: 0.55; }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="stage"></div>
+
+  <div id="banner">
+    <div id="banner-title">🌟 Click or press a key! &nbsp;·&nbsp; <span style="font-size:0.9rem;opacity:0.75">␣ Space → skip song</span></div>
+    <div id="banner-song">♪ Twinkle Twinkle Little Star ♪</div>
+  </div>
+
+  <div id="overlay">
+    <div id="overlay-card">
+      <span id="overlay-emoji">⭐</span>
+      <div id="overlay-heading">NEW ROUND!</div>
+      <div id="overlay-song">♪ Twinkle Twinkle Little Star ♪</div>
+    </div>
+  </div>
+
+  <div id="note-footer"></div>
+
+  <script>
+    // ─────────────────────────────────────────────────────────────────────────
+    // CONFIG
+    // ─────────────────────────────────────────────────────────────────────────
+
+    const PALETTE = [
+      ['#FF6B6B','#FF4757'], ['#FFD93D','#FFA502'], ['#6BCB77','#2ED573'],
+      ['#54A0FF','#1E90FF'], ['#C77DFF','#9B59B6'], ['#FF6B9D','#FF4D88'],
+      ['#00D4AA','#00B894'], ['#FF9F43','#EE5A24'], ['#48DBFB','#0984E3'],
+      ['#A29BFE','#6C5CE7'],
+    ]
+
+    const LABELS = ['1','2','3','4','5','A','B','C','D','E']
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // MELODIES  (C4=261.63  D4=293.66  E4=329.63  F4=349.23
+    //            G4=392     A4=440     Bb4=466.16  C5=523.25)
+    // ─────────────────────────────────────────────────────────────────────────
+
+    const MELODIES = [
+      {
+        name: 'Twinkle Twinkle Little Star', emoji: '⭐',
+        fanfare: [261.63, 392, 523.25, 659.25, 523.25],
+        notes: [
+          261.63,261.63,392,   392,   440,   440,   392,   // Twinkle twinkle little star
+          349.23,349.23,329.63,329.63,293.66,293.66,261.63, // How I wonder what you are
+          392,   392,   349.23,349.23,329.63,329.63,293.66, // Up above the world so high
+          392,   392,   349.23,349.23,329.63,329.63,293.66, // Like a diamond in the sky
+          261.63,261.63,392,   392,   440,   440,   392,
+          349.23,349.23,329.63,329.63,293.66,293.66,261.63,
+        ],
+      },
+      {
+        name: 'Mary Had a Little Lamb', emoji: '🐑',
+        fanfare: [329.63,293.66,261.63,293.66,329.63],
+        notes: [
+          329.63,293.66,261.63,293.66,329.63,329.63,329.63, // Mary had a little lamb
+          293.66,293.66,293.66,                              // little lamb
+          329.63,392,   392,                                 // little lamb
+          329.63,293.66,261.63,293.66,329.63,329.63,329.63,329.63,
+          293.66,293.66,329.63,293.66,261.63,               // whose fleece was white as snow
+        ],
+      },
+      {
+        name: 'Happy Birthday', emoji: '🎂',
+        fanfare: [261.63,293.66,349.23,329.63,349.23],
+        notes: [
+          261.63,261.63,293.66,261.63,349.23,329.63, // Happy birthday to you
+          261.63,261.63,293.66,261.63,392,   349.23, // Happy birthday to you
+          261.63,261.63,523.25,440,  349.23,329.63,293.66,
+          466.16,466.16,440,  349.23,392,  349.23,
+        ],
+      },
+      {
+        name: 'Old MacDonald', emoji: '🐄',
+        fanfare: [261.63,392,440,392,261.63],
+        notes: [
+          261.63,261.63,261.63,392,  440,  440,  392,
+          329.63,329.63,293.66,293.66,261.63,
+          392,  392,  261.63,261.63,392,  392,  261.63,
+          329.63,329.63,293.66,293.66,261.63,
+        ],
+      },
+      {
+        name: 'Hot Cross Buns', emoji: '🥐',
+        fanfare: [329.63,293.66,261.63,293.66,329.63],
+        notes: [
+          329.63,293.66,261.63,
+          329.63,293.66,261.63,
+          261.63,261.63,261.63,261.63,
+          293.66,293.66,293.66,293.66,
+          329.63,293.66,261.63,
+        ],
+      },
+    ]
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // DOM REFS
+    // ─────────────────────────────────────────────────────────────────────────
+
+    const stage        = document.getElementById('stage')
+    const bannerSong   = document.getElementById('banner-song')
+    const overlay      = document.getElementById('overlay')
+    const overlayEmoji = document.getElementById('overlay-emoji')
+    const overlaySong  = document.getElementById('overlay-song')
+    const noteFooter   = document.getElementById('note-footer')
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // NOTE NAME MAP  (freq → display label + chip class)
+    // ─────────────────────────────────────────────────────────────────────────
+
+    const NOTE_NAMES = {
+      261.63: { label: 'C4',  cls: 'nc-C'  },
+      293.66: { label: 'D4',  cls: 'nc-D'  },
+      329.63: { label: 'E4',  cls: 'nc-E'  },
+      349.23: { label: 'F4',  cls: 'nc-F'  },
+      392:    { label: 'G4',  cls: 'nc-G'  },
+      440:    { label: 'A4',  cls: 'nc-A'  },
+      466.16: { label: 'Bb4', cls: 'nc-Bb' },
+      523.25: { label: 'C5',  cls: 'nc-hi' },
+      659.25: { label: 'E5',  cls: 'nc-hi' },
+    }
+
+    function addNoteToFooter(freq) {
+      const info = NOTE_NAMES[freq] || { label: freq.toFixed(0) + 'Hz', cls: 'nc-C' }
+      const chip = document.createElement('span')
+      chip.className   = `note-chip ${info.cls}`
+      chip.textContent = info.label
+      noteFooter.appendChild(chip)
+      // Auto-scroll so newest note is always visible
+      noteFooter.scrollLeft = noteFooter.scrollWidth
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // STATE
+    // ─────────────────────────────────────────────────────────────────────────
+
+    let shapes      = []
+    let uid         = 0
+    let colorIdx    = 0
+    let labelIdx    = 0
+    let songIdx     = 0
+    let melodyIdx   = 0
+    let introPlayed = false
+    let clearing    = false
+    let resetTimer  = null
+    let audioCtx    = null
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // STARS  (created once at startup)
+    // ─────────────────────────────────────────────────────────────────────────
+
+    for (let i = 0; i < 60; i++) {
+      const el  = document.createElement('span')
+      el.className = 'star'
+      const r   = (0.8 + Math.random() * 2.2).toFixed(1)
+      const dur = (1.5 + Math.random() * 2.5).toFixed(2)
+      const del = (Math.random() * 3).toFixed(2)
+      el.style.cssText = `
+        left:${(Math.random()*100).toFixed(1)}%;
+        top:${(Math.random()*100).toFixed(1)}%;
+        width:${r}px; height:${r}px;
+        opacity:${(0.25 + Math.random()*0.75).toFixed(2)};
+        --dur:${dur}s; --del:${del}s;
+      `
+      stage.appendChild(el)
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // AUDIO
+    // ─────────────────────────────────────────────────────────────────────────
+
+    function getCtx() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext
+        audioCtx = new AC()
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume()
+      return audioCtx
+    }
+
+    function playTone(freq, when = 0) {
+      try {
+        const ctx  = getCtx()
+        const t    = ctx.currentTime + when
+        const osc  = ctx.createOscillator()
+        const gain = ctx.createGain()
+        osc.connect(gain)
+        gain.connect(ctx.destination)
+        osc.type = 'triangle'
+        osc.frequency.value = freq
+        gain.gain.setValueAtTime(0, t)
+        gain.gain.linearRampToValueAtTime(0.28, t + 0.04)
+        gain.gain.exponentialRampToValueAtTime(0.001, t + 0.65)
+        osc.start(t)
+        osc.stop(t + 0.7)
+      } catch { /* audio blocked — silently ignore */ }
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // SHAPE HELPERS
+    // ─────────────────────────────────────────────────────────────────────────
+
+    function lighter(hex) {
+      const n = parseInt(hex.slice(1), 16)
+      const r = Math.min(255, (n >> 16) + 70)
+      const g = Math.min(255, ((n >> 8) & 0xff) + 70)
+      const b = Math.min(255, (n & 0xff) + 70)
+      return `rgb(${r},${g},${b})`
+    }
+
+    function shapeRadius(type, size) {
+      if (type === 0) return '50%'
+      if (type === 1) return `${Math.round(size * 0.22)}px`
+      if (type === 2) return '50% 50% 50% 50% / 60% 60% 40% 40%'
+      return `${Math.round(size * 0.38)}px`
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // SPAWN SHAPE
+    // ─────────────────────────────────────────────────────────────────────────
+
+    function spawnShape(cx, cy) {
+      if (clearing) return
+
+      const W     = window.innerWidth
+      const H     = window.innerHeight
+      const size  = 90 + Math.random() * 90
+      const speed = 0.7 + Math.random() * 1.4
+      const angle = Math.random() * Math.PI * 2
+      const [from, to] = PALETTE[colorIdx++ % PALETTE.length]
+      const label = LABELS[labelIdx++ % LABELS.length]
+      const type  = Math.floor(Math.random() * 4)
+      const x     = Math.max(0, Math.min(W - size, cx - size / 2))
+      const y     = Math.max(0, Math.min(H - size, cy - size / 2))
+
+      const el = document.createElement('div')
+      el.className = 'shape'
+      el.style.left         = `${x}px`
+      el.style.top          = `${y}px`
+      el.style.width        = `${size}px`
+      el.style.height       = `${size}px`
+      el.style.borderRadius = shapeRadius(type, size)
+      el.style.background   = `linear-gradient(145deg,${lighter(from)},${to})`
+      el.style.boxShadow    = `0 8px 32px ${from}cc,0 2px 10px rgba(0,0,0,0.3),inset 0 -4px 8px rgba(0,0,0,0.15)`
+      el.style.fontSize     = `${Math.round(size * 0.44)}px`
+      el.textContent        = label
+      stage.appendChild(el)
+
+      shapes.push({
+        el, x, y, size, id: ++uid,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+      })
+
+      // Keep at most 20 shapes on screen
+      if (shapes.length > 20) {
+        const old = shapes.shift()
+        old.el.style.animation = 'bumpOut 0.25s ease-in both'
+        setTimeout(() => old.el.remove(), 260)
+      }
+
+      // ── Sound ────────────────────────────────────────────────────────────
+      const song = MELODIES[songIdx % MELODIES.length]
+
+      if (!introPlayed) {
+        introPlayed = true
+        // Play this song's fanfare, then the first melody note right after
+        const fanfareDur = song.fanfare.length * 0.17
+        song.fanfare.forEach((f, i) => playTone(f, i * 0.17))
+        if (melodyIdx < song.notes.length) {
+          playTone(song.notes[melodyIdx], fanfareDur + 0.1)
+          addNoteToFooter(song.notes[melodyIdx])
+        }
+      } else if (melodyIdx < song.notes.length) {
+        playTone(song.notes[melodyIdx])
+        addNoteToFooter(song.notes[melodyIdx])
+      }
+
+      melodyIdx++
+
+      // End of melody → new round
+      if (melodyIdx >= song.notes.length && !clearing) {
+        startNewRound()
+      }
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // NEW ROUND
+    // ─────────────────────────────────────────────────────────────────────────
+
+    function startNewRound() {
+      if (clearing) return
+      clearing = true
+      clearTimeout(resetTimer)
+
+      // Pop all shapes off screen
+      shapes.forEach(s => {
+        s.el.style.animation = 'bumpOut 0.35s ease-in both'
+        setTimeout(() => s.el.remove(), 370)
+      })
+      shapes      = []
+      colorIdx    = 0
+      labelIdx    = 0
+      melodyIdx   = 0
+      introPlayed = false
+      noteFooter.innerHTML = ''   // clear note history for the new song
+
+      // Advance to next melody
+      songIdx = (songIdx + 1) % MELODIES.length
+      const next = MELODIES[songIdx]
+
+      // Show overlay
+      overlayEmoji.textContent = next.emoji
+      overlaySong.textContent  = `♪ ${next.name} ♪`
+      bannerSong.textContent   = `♪ ${next.name} ♪`
+      overlay.classList.add('show')
+
+      // Fanfare for incoming song
+      next.fanfare.forEach((f, i) => playTone(f, i * 0.17))
+
+      // After 2.6 s: hide overlay, seed 5 shapes, restart 80 s fallback
+      setTimeout(() => {
+        overlay.classList.remove('show')
+        clearing = false
+        for (let i = 0; i < 5; i++) {
+          setTimeout(() =>
+            spawnShape(
+              Math.random() * window.innerWidth,
+              Math.random() * window.innerHeight,
+            ), i * 220)
+        }
+        resetTimer = setTimeout(startNewRound, 80_000)
+      }, 2600)
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // ANIMATION LOOP
+    // ─────────────────────────────────────────────────────────────────────────
+
+    function tick() {
+      const W = window.innerWidth
+      const H = window.innerHeight
+      for (const s of shapes) {
+        s.x += s.vx
+        s.y += s.vy
+        if (s.x <= 0)              { s.x = 0;          s.vx =  Math.abs(s.vx) }
+        else if (s.x + s.size >= W){ s.x = W - s.size; s.vx = -Math.abs(s.vx) }
+        if (s.y <= 0)              { s.y = 0;          s.vy =  Math.abs(s.vy) }
+        else if (s.y + s.size >= H){ s.y = H - s.size; s.vy = -Math.abs(s.vy) }
+        s.el.style.left = `${s.x}px`
+        s.el.style.top  = `${s.y}px`
+      }
+      requestAnimationFrame(tick)
+    }
+    requestAnimationFrame(tick)
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // INPUT EVENTS
+    // ─────────────────────────────────────────────────────────────────────────
+
+    document.addEventListener('click', e => spawnShape(e.clientX, e.clientY))
+
+    document.addEventListener('touchstart', e => {
+      e.preventDefault()
+      const t = e.touches[0]
+      spawnShape(t.clientX, t.clientY)
+    }, { passive: false })
+
+    document.addEventListener('keydown', e => {
+      if (e.code === 'Space') {
+        e.preventDefault()   // prevent page scroll
+        startNewRound()
+      } else {
+        spawnShape(
+          Math.random() * window.innerWidth,
+          Math.random() * window.innerHeight,
+        )
+      }
+    })
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // 80 s FALLBACK — fires if child hasn't finished the melody yet
+    // ─────────────────────────────────────────────────────────────────────────
+
+    resetTimer = setTimeout(startNewRound, 80_000)
+  </script>
+</body>
+</html>
